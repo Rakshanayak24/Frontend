@@ -82,7 +82,7 @@
   }
   function seriesData(raw) {
     const arr=Array.isArray(raw)?raw:first(val(raw,['series','timeline','items','buckets','hourly','hourlyOccupancy','occupancyByHour','occupancy','data']),[]);if(!Array.isArray(arr))return [];
-    return arr.map((r,i)=>({label:first(val(r,['label','time','timestamp','date','hour','bucketStartUtc']),String(i+1)),value:asNumber(r,['value','count','occupancy','total','visitors','averageOccupancy','avgOccupancy','occupancyCount','peoplePresent'])??0}));
+    return arr.map((r,i)=>({label:first(val(r,['label','time','timestamp','date','hour','bucketStartUtc','hourStartUtc','bucketStart']),String(i+1)),value:typeof r==='number'?r:asNumber(r,['value','count','occupancy','total','visitors','averageOccupancy','avgOccupancy','occupancyCount','peoplePresent','averagePresence','averageCount','peopleCount','avgPeopleCount','avgPeople','occupancyAverage','avgOccupancyCount','meanOccupancy'])})).filter(point=>point.value!==null);
   }
   function lineChart(raw, color='#5478f5', fill=true) {
     const data=seriesData(raw).slice(-24); if(!data.length)return `<div class="chart-empty">${state.loading?'<span class="spinner dark"></span> Loading chart…':'No timeline data for this period'}</div>`;
@@ -91,12 +91,12 @@
   }
   function occupancyChart() { const raw=state.occupancySeries; const data=seriesData(raw); if(!data.length)return lineChart(raw); return lineChart(raw); }
   function demoChart() {
-    const d=state.demographics||{};const rows=Array.isArray(d)?d:first(val(d,['series','timeline','items','records','data']),[]);const maleRows=Array.isArray(rows)?rows.reduce((n,r)=>n+(asNumber(r,['male','maleCount','Male','gender.male','counts.male'])||0),0):0;const femaleRows=Array.isArray(rows)?rows.reduce((n,r)=>n+(asNumber(r,['female','femaleCount','Female','gender.female','counts.female'])||0),0):0;const male=asNumber(d,['male','Male','gender.male','counts.male','series.0.male','totals.male'])??maleRows;const female=asNumber(d,['female','Female','gender.female','counts.female','series.0.female','totals.female'])??femaleRows;const total=male+female;const pct=total?Math.round(male/total*100):0;
+    const d=state.demographics||{};const rows=Array.isArray(d)?d:first(val(d,['series','timeline','items','records','buckets','hourly','data']),[]);const maleKeys=['male','maleCount','Male','gender.male','counts.male','maleEntries','entriesMale','maleVisitors','countMale'];const femaleKeys=['female','femaleCount','Female','gender.female','counts.female','femaleEntries','entriesFemale','femaleVisitors','countFemale'];const maleRows=Array.isArray(rows)?rows.reduce((n,r)=>n+(asNumber(r,maleKeys)||0),0):0;const femaleRows=Array.isArray(rows)?rows.reduce((n,r)=>n+(asNumber(r,femaleKeys)||0),0):0;const male=asNumber(d,['male','Male','gender.male','counts.male','series.0.male','totals.male'])??maleRows;const female=asNumber(d,['female','Female','gender.female','counts.female','series.0.female','totals.female'])??femaleRows;const total=male+female;const pct=total?Math.round(male/total*100):0;
     if(!total)return `<div class="chart-empty">${state.loading?'<span class="spinner dark"></span> Loading demographics…':'No demographic data available'}</div>`;
     return `<div class="demo-visual"><div class="donut" style="--pct:${pct}%"><div class="donut-label"><strong>${fmt(total)}</strong><span>VISITORS</span></div></div><div class="demo-legend"><div><i class="legend-dot blue"></i><span>Male</span><b>${fmt(male)}</b><small>${pct}%</small></div><div><i class="legend-dot violet"></i><span>Female</span><b>${fmt(female)}</b><small>${100-pct}%</small></div></div></div>`;
   }
   function metricValue(type) { const d=state[type]; if(d?._error)return '—';const keys=type==='occupancy'?['occupancy','currentOccupancy','count','current','value']:type==='footfall'?['footfall','todayFootfall','total','count','value','visitors']:['avgDwellMinutes','averageDwellTime','averageDwell','avgDwellTime','dwellTime','average','value'];return fmt(val(d,keys)??(typeof d==='number'?d:null)); }
-  function trendLabel(d) { const diff=first(val(d,['changePercent','change','trend.percentage','comparison.percentage']),null);return diff===null?'vs. previous day':`${Number(diff)>=0?'↑':'↓'} ${Math.abs(Number(diff))}% vs. previous day`; }
+  function trendLabel(d) { const raw=first(val(d,['changePercent','change','trend.percentage','comparison.percentage']),null);const diff=Number(raw);return raw===null||raw===''||!Number.isFinite(diff)?'vs. previous day':`${diff>=0?'↑':'↓'} ${Math.abs(diff)}% vs. previous day`; }
   function shell(content) {
     const pageTitle=state.page==='overview'?'Overview':'Crowd entries';
     return `<div class="workspace"><aside class="sidebar"><div class="side-brand"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>SENTINEL<small>VENUE INTELLIGENCE</small></span></div><div class="workspace-label">WORKSPACE</div><button class="site-select"><span class="site-icon">⌖</span><span><small>ACTIVE SITE</small><b>${esc(cfg.siteName||'Central Plaza')}</b></span><span class="chevron">⌄</span></button><div class="nav-label">ANALYTICS</div><nav><button class="nav-item ${state.page==='overview'?'active':''}" data-page="overview"><span class="nav-icon">◫</span>Overview</button><button class="nav-item ${state.page==='entries'?'active':''}" data-page="entries"><span class="nav-icon">☷</span>Crowd entries<span class="nav-count">${state.total!==null?fmt(state.total):'↗'}</span></button></nav><div class="side-spacer"></div><div class="sidebar-status"><span class="pulse-dot"></span><div><b>System operational</b><small>All services running</small></div><span class="status-more">···</span></div><div class="side-user"><div class="avatar">${esc((state.user||'U').slice(0,1).toUpperCase())}</div><div><b>${esc(state.user||'Operator')}</b><small>Venue administrator</small></div><button class="logout" aria-label="Sign out" title="Sign out">↗</button></div></aside><section class="main-area"><header class="topbar"><div class="crumb"><span>Workspace</span><i>/</i><b>${pageTitle}</b></div><div class="top-actions"><span class="live-connection ${state.socketState}"><i></i>${state.socketState==='connected'?'Live connected':state.socketState==='connecting'?'Connecting…':'Reconnecting'}</span><button class="icon-button notification" aria-label="Notifications">♧<i></i></button><span class="top-divider"></span><div class="top-date">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</div><div class="avatar small">${esc((state.user||'U').slice(0,1).toUpperCase())}</div></div></header>${content}<footer class="main-footer"><span>© 2025 Sentinel Technologies</span><span><b class="pulse-dot"></b> Data refreshes in real time <i>·</i> Last updated ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span></footer></section></div>`;
@@ -125,6 +125,11 @@
   function render() {
     if(!state.token){renderLogin();return;}
     app.innerHTML=shell(state.page==='overview'?overview():entriesPage());
+    if(state.page==='overview'){
+      const selectedDate=new Date(`${state.date}T12:00:00`);
+      const dateLabel=document.querySelector('.page-heading .eyebrow');
+      if(dateLabel)dateLabel.textContent=selectedDate.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}).toUpperCase();
+    }
     const activeSite=state.sites.find(s=>String(s.id)===String(state.siteId));
     const siteLabel=document.querySelector('.site-select b');
     if(siteLabel)siteLabel.textContent=activeSite?.name||cfg.siteName||'Select a site';
@@ -149,6 +154,15 @@
   }
   function exportCsv(){const headers=['Visitor','Gender','Entry time','Exit time','Dwell time'];const rows=state.entries.map(r=>[val(r,['personName','visitorName','name','visitor.name','personId','visitorId','id']),val(r,['gender','visitor.gender']),val(r,['entryLocal','entryUtc','entryTime','entry','checkIn','entryAt']),val(r,['exitLocal','exitUtc','exitTime','exit','checkOut','exitAt']),val(r,['dwellMinutes','dwellTime','duration','dwell'])]);const csv=[headers,...rows].map(row=>row.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`crowd-entries-${state.date}.csv`;a.click();URL.revokeObjectURL(a.href);}
   function logout(){state.socket?.disconnect();state.socket=null;state.token='';state.user='';sessionStorage.removeItem('crowd_token');sessionStorage.removeItem('crowd_user');state.page='overview';render();}
+  function belongsToSelectedSite(payload) {
+    const id=first(val(payload,['siteId','site.id','site.siteId']),null);
+    if(id!==null&&state.siteId&&String(id)!==String(state.siteId))return false;
+    const rawSite=first(val(payload,['siteName','site.name','site']),null);
+    const name=typeof rawSite==='string'?rawSite:val(rawSite,['name','siteName']);
+    const active=state.sites.find(s=>String(s.id)===String(state.siteId));
+    if(name&&active?.name&&String(name).trim().toLowerCase()!==String(active.name).trim().toLowerCase())return false;
+    return true;
+  }
   function startSocket(){
     if(!state.token||state.socket||!window.io)return;
     const socketUrl=cfg.socketUrl||new URL(apiBase,location.href).origin;
@@ -156,11 +170,12 @@
     state.socket.on('connect',()=>{state.socketState='connected';render();});
     state.socket.on('disconnect',()=>{state.socketState='connecting';render();});
     state.socket.on('connect_error',()=>{state.socketState='reconnecting';render();});
+    const forSelectedSite=handler=>payload=>{if(belongsToSelectedSite(unwrap(payload)))handler(payload);};
     const onOccupancy=(payload={})=>{const data=unwrap(payload);const count=asNumber(data,['occupancy','count','currentOccupancy','value','total']);if(count!==null){state.occupancy=count;state.liveHistory.push({count,action:'Occupancy update',zone:val(data,['zoneName','zone.name','zone']),time:'Just now'});state.liveHistory=state.liveHistory.slice(-12);render();}};
     const onAlert=(payload={})=>{const d=unwrap(payload),action=first(val(d,['action','type','event']),'Movement');const zone=val(d,['zoneName','zone.name','zone']);const site=val(d,['siteName','site.name','site']);const severity=val(d,['severity']);const message=first(val(d,['message','description']),`${action} recorded${zone?` in ${zone}`:''}${site?` · ${site}`:''}`);const item={...d,action,zone,site,message,type:`${severity?severity+' · ':''}${action}`};state.lastAlert=item;state.liveHistory.push({...item,time:'Just now'});state.liveHistory=state.liveHistory.slice(-12);render();if(String(severity).toLowerCase()==='high'||String(severity).toLowerCase()==='critical')notify(message,'warning');};
-    (cfg.events?.occupancy||'liveOccupancy').split(',').map(s=>s.trim()).filter(Boolean).forEach(name=>state.socket.on(name,onOccupancy));
-    (cfg.events?.alert||'alert').split(',').map(s=>s.trim()).filter(Boolean).forEach(name=>state.socket.on(name,onAlert));
-    state.socket.on('entry',p=>onAlert({...p,action:'Entry'}));state.socket.on('exit',p=>onAlert({...p,action:'Exit'}));
+    (cfg.events?.occupancy||'liveOccupancy').split(',').map(s=>s.trim()).filter(Boolean).forEach(name=>state.socket.on(name,forSelectedSite(onOccupancy)));
+    (cfg.events?.alert||'alert').split(',').map(s=>s.trim()).filter(Boolean).forEach(name=>state.socket.on(name,forSelectedSite(onAlert)));
+    state.socket.on('entry',forSelectedSite(p=>onAlert({...p,action:'Entry'})));state.socket.on('exit',forSelectedSite(p=>onAlert({...p,action:'Exit'})));
   }
   if(state.token){render();(async()=>{await loadSites();startSocket();render();loadDashboard();})();}else renderLogin();
 })();
