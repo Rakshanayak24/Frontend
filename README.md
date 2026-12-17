@@ -30,7 +30,9 @@ The document supplied with the task names these endpoints:
 - `POST /analytics/demographics`
 - `POST /analytics/entry-exit`
 
-The source document links Swagger, but does not include API request/response schemas or Socket.IO event payload definitions. The frontend accepts common response field names and sends `email` and `password` for authentication. Confirm the exact payload keys, token response, pagination shape, Socket.IO namespace, event names, and event authentication requirements against the backend Swagger/Figma comments before production use. Configure the event names in `config.js` if needed. The server must allow the deployed site's origin through CORS.
+Analytics calls send the selected `siteId` plus `fromUtc` and `toUtc` as epoch milliseconds, and entry history uses `pageSize` / `pageNumber`. The frontend gets available sites from `GET /sites` after login; if that is unavailable, set the site ID in `config.js`. The login request sends `email` and `password` and expects a JWT token in the response. Analytics requests attach it as a Bearer token.
+
+The Swagger excerpt supplied for the task defines these analytics shapes and UTC requirements. It does not show the occupancy/demographics response bucket properties or Socket.IO namespace, event names, and payload definitions. The frontend accepts common response field names; confirm those remaining details against the complete Swagger/Figma comments if the live charts or socket stay empty. Configure event names in `config.js` if needed. The server must allow the deployed site's origin through CORS.
 
 ## Hosting
 
